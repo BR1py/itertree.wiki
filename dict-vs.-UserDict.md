@@ -1,11 +1,10 @@
-Should the `iTData` data class inherit from `dict` (builtin) or from `collections.UserDict`?
+### Should the `iTData` data class inherit from `dict` (builtin) or from `collections.UserDict`?
 
-The `collections.UserDict` provides an dictionary interface to create own dictionary classes. the advantage using the user dict is that just by defining the `__setitem__()` method the `__init__()` and `update()` methods considers the `__setitem__` functionality automatically. 
+The `collections.UserDict` provides an dictionary interface to create own dictionary classes. the advantage using the user `dict` is that just by defining the `__setitem__()` method the `__init__()` and `update()` methods considers the `__setitem__` functionality automatically.
 
 If using the builtin `dict` as a superclass we must create the matching `__init__()` and `update()` methods.
 
-The following performance test shows that the builtin `dict` is 2x faster then UserDict:
-
+The following performance test shows that the builtin `dict` is 2x faster as `UserDict`:
 ```
 import timeit
 
@@ -40,10 +39,8 @@ print(timeit.timeit(empty_len, number=repeat))
 print(timeit.timeit(non_empty_not, number=repeat)) 
 print(timeit.timeit(non_empty_bool, number=repeat))
 print(timeit.timeit(non_empty_len, number=repeat))
-
 ```
 The result is:
-
 ```
 0.1033028
 0.1394914
@@ -52,4 +49,3 @@ The result is:
 0.137725
 0.12716249999999996
 ```
-
