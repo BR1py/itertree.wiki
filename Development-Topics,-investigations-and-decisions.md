@@ -9,48 +9,33 @@ If using the builtin `dict` as a superclass we must create the matching `__init_
 The following performance test shows that the builtin `dict` is 2x faster as `UserDict`:
 
 ```
+from collections import UserDict
 import timeit
 
-def empty_not():
-    mydict={1:1}
-    return not mydict
+class A_USERDICT(UserDict):
+    pass
 
-def empty_bool():
-    mydict={1:1}
-    return bool(mydict)
+class B_DICT(dict):
+    pass
 
-def empty_len():
-    mydict={1:1}
-    return len(mydict)==0
+def userdict():
+    a=A_USERDICT([(i,i) for i in range(10000)])
+    a.update([(i,i) for i in range(10000,20000)])
+    [a.__setitem__(i,i) for i in range(20000, 30000)]
 
-def non_empty_not():
-    mydict={1:1}
-    return not mydict
+def realdict():
+    a = B_DICT([(i,i) for i in range(10000)])
+    a.update([(i,i) for i in range(10000,20000)])
+    [a.__setitem__(i,i) for i in range(20000, 30000)]
 
-def non_empty_bool():
-    mydict={1:1}
-    return bool(mydict)
-
-def non_empty_len():
-    mydict={1:1}
-    return len(mydict)==0
-
-repeat=1000000
-print(timeit.timeit(empty_not, number=repeat))
-print(timeit.timeit(empty_bool, number=repeat))
-print(timeit.timeit(empty_len, number=repeat))
-print(timeit.timeit(non_empty_not, number=repeat))
-print(timeit.timeit(non_empty_bool, number=repeat))
-print(timeit.timeit(non_empty_len, number=repeat))
+repeat=100
+print(timeit.timeit(userdict, number=repeat))
+print(timeit.timeit(realdict, number=repeat))
 ```
 Result:
 ```
-0.1033028
-0.1394914
-0.1845557
-0.10374059999999996
-0.137725
-0.12716249999999996
+0.6663411
+0.3783795
 ```
 
 ### Check the best implementation for `is_empty()` method of the `iTData` data class
