@@ -39,7 +39,7 @@ Result:
 0.6663411
 0.3783795
 ```
-But in our example we have to overload a lot methods of `dict` and therefore the difference is less:
+In our usecase the difference is much more:
 ```
 from collections import UserDict
 import timeit
@@ -58,6 +58,22 @@ class iTData1(dict):
         except :
             super().__init__(((None, seq),)) # not sure if we must consider **kwargs too
 
+
+    def __setitem__(self,key,value):
+        try:
+            item = super().__getitem__(key)
+            item._value = item.validator(value)
+        except (KeyError, AttributeError):
+            super().__setitem__(key, value)
+
+
+class iTData2(UserDict):
+
+    def __init__(self,seq=None,**kwargs):
+        try:
+            super().__init__(seq,**kwargs)
+        except :
+            super().__init__(((None, seq),)) # not sure if we must consider **kwargs too
 
     def __setitem__(self,key,value):
         try:
@@ -89,30 +105,16 @@ class iTData1(dict):
 
         :return: None
         """
+
         if hasattr(E, 'keys'):
             items = itertools.chain(E.items(), F.items())
         else:
             items = itertools.chain(E, F.items())
-        # for very quick execution we use the following complex list comprehension
-        # The code after the except has same functionality and might be used for comparisons
-        return super().update(((k, (isinstance(super(iTData1,self).get(k), iTDataModel) and
-                                    not isinstance(v, iTDataModel)) and
-                                super(iTData1,self).__getitem__(k).validator(v) or v) for k, v in items))
+        # check if we have just valid items will raise an exception if not matching!
+        [k for k, v in items if k in self and hasattr(self[k],'validator') and self[k].validator(v)]
+        # run update
+        super().update(items)
 
-class iTData2(UserDict):
-
-    def __init__(self,seq=None,**kwargs):
-        try:
-            super().__init__(seq,**kwargs)
-        except :
-            super().__init__(((None, seq),)) # not sure if we must consider **kwargs too
-
-    def __setitem__(self,key,value):
-        try:
-            item = super().__getitem__(key)
-            item._value = item.validator(value)
-        except (KeyError, AttributeError):
-            super().__setitem__(key, value)
 
 class Model(iTDataModel):
     def validator(self,value):
@@ -132,24 +134,30 @@ def test(data_class):
         pass
     a['model_item'] = 1
     try:
-        a.update({'model_item':'abc',1:1,2:2})
+        a.update({'_a':1,2:2,'model_item':'abc'})
     except:
-        assert len(a)==2
+        assert len(a)==2,'LEN changed: %i'%len(a) # checks if the class is unchanged in case of the exception!
     a.update({'model_item': 3, 1: 1, 2: 2})
 
 
 repeat=100000
 f=partial(test,iTData1)
-print(timeit.timeit(f,number=repeat))
+print('dict time:',timeit.timeit(f,number=repeat))
 f=partial(test,iTData2)
-print(timeit.timeit(f,number=repeat))
+print('UserDict time:',timeit.timeit(f,number=repeat))
 
 ```
 Result:
 ```
-0.9434566
-1.0358906
+dict time: 0.2138276
+UserDict time: 1.0161078
 ```
+The main reason is that the update in `dict` behaves like expected if one item is invalid no item is appended into the dict. But for UserDict upldate() must be overloaded because it will append all valid items until exception occurs. Therefore we need a pre test of the items.
+
+**HINT:**
+`        assert len(a)==2,'LEN changed: %i'%len(a) # checks if the class is unchanged in case of the exception!`
+The line is very important if `update()` in `UserDict` is not overloaded with the precheck the length is changed and this is not what we expect!  
+ 
 
 
 ### Check the best implementation for `is_empty()` method of the `iTData` data class
