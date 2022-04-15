@@ -94,10 +94,10 @@ class iTData1(dict):
 
         if hasattr(E, 'keys'):
             # we cannot keep an pure iterator here because we have to consume twice!
-            items = deque(itertools.chain(E.items(), F.items()),2)
+            items = deque(itertools.chain(E.items(), F.items()))
         else:
             # we cannot keep an pure iterator here because we have to consume twice!
-            items = deque(itertools.chain(E, F.items()),2)
+            items = deque(itertools.chain(E, F.items()))
         # check if we have just valid items will raise an exception if not matching!
         [k for k, v in items if k in self and hasattr(self[k],'validator') and self[k].validator(v)]
         # run update (we cannot use the iterator it is already consumed!
@@ -144,10 +144,10 @@ class iTData2(UserDict):
 
         if hasattr(E, 'keys'):
             # we cannot keep an pure iterator here because we have to consume twice!
-            items = deque(itertools.chain(E.items(), F.items()),2)
+            items = deque(itertools.chain(E.items(), F.items()))
         else:
             # we cannot keep an pure iterator here because we have to consume twice!
-            items = deque(itertools.chain(E, F.items()),2)
+            items = deque(itertools.chain(E, F.items()))
         # check if we have just valid items will raise an exception if not matching!
         [k for k, v in items if k in self and hasattr(self[k],'validator') and self[k].validator(v)]
         # run update (we cannot use the iterator it is already consumed!
