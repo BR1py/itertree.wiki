@@ -39,7 +39,7 @@ Result:
 0.6663411
 0.3783795
 ```
-In our usecase the difference is much more:
+Checking our usecase (more overloaded methods) the difference is same:
 ```
 from collections import UserDict
 import timeit
@@ -48,6 +48,8 @@ from functools import partial
 from itertree.itree_data import iTDataModel
 
 class iTDataValueError(Exception):
+    pass
+class iTDataTypeError(Exception):
     pass
 
 class iTData1(dict):
@@ -66,6 +68,37 @@ class iTData1(dict):
         except (KeyError, AttributeError):
             super().__setitem__(key, value)
 
+    def update(self, E=None, **F):
+        """
+        function update of multiple items
+        if one item is invalid the whole update will be skipped and an iDataValueError exception will thrown!
+
+        Parameters taken from builtin dict:
+
+        Update D from dict/iterable E and F.
+        If E is present and has a .keys() method, then does:
+        If E is present and lacks a .keys() method, then does:
+        In either case, this is followed by:
+
+        :except: raises iDataValueError exception if a value in the given object is not matching to the data-model.
+                 The iData object will not be updated in this case.
+
+        :param E:
+                  * with .keys() method: for k in E: D[k] = E[k]
+                  * without .keys() method: for k, v in E: D[k] = v
+
+        :param **F: we run: for k in F:  D[k] = F[k]
+
+        :return: None
+        """
+        if hasattr(E, 'keys'):
+            items = itertools.chain(E.items(), F.items())
+        else:
+            items = itertools.chain(E, F.items())
+        # check if we have just valid items will raise an exception if not matching!
+        [k for k, v in items if k in self and hasattr(self[k],'validator') and self[k].validator(v)]
+        # run update
+        super().update(E,**F)
 
 class iTData2(UserDict):
 
@@ -113,7 +146,7 @@ class iTData2(UserDict):
         # check if we have just valid items will raise an exception if not matching!
         [k for k, v in items if k in self and hasattr(self[k],'validator') and self[k].validator(v)]
         # run update
-        super().update(items)
+        super().update(E,**F)
 
 
 class Model(iTDataModel):
@@ -125,7 +158,7 @@ class Model(iTDataModel):
     def formatter(self,value):
         return str(value)
 
-def test(data_class):
+def test(data_class,show_except=False):
     test_dict={'model_item':Model(),'normal_item':1}
     a=data_class(test_dict)
     try:
@@ -135,30 +168,34 @@ def test(data_class):
     a['model_item'] = 1
     try:
         a.update({'_a':1,2:2,'model_item':'abc'})
-    except:
-        assert len(a)==2,'LEN changed: %i'%len(a) # checks if the class is unchanged in case of the exception!
+    except Exception as e:
+        pass
+    else:
+        raise Exception('Error not found!') # checks if the exception is raised!`
+    assert len(a)==2,'LEN changed: %i'%len(a) # checks if the class is unchanged in case of the exception!`
+
     a.update({'model_item': 3, 1: 1, 2: 2})
 
+test(iTData1,True)
+test(iTData2,True)
 
 repeat=100000
 f=partial(test,iTData1)
 print('dict time:',timeit.timeit(f,number=repeat))
 f=partial(test,iTData2)
 print('UserDict time:',timeit.timeit(f,number=repeat))
-
 ```
 Result:
 ```
-dict time: 0.2138276
-UserDict time: 1.0161078
+dict time: 0.5149821
+UserDict time: 1.3932724999999997
 ```
-The main reason is that the update in `dict` behaves like expected if one item is invalid no item is appended into the dict. But for UserDict upldate() must be overloaded because it will append all valid items until exception occurs. Therefore we need a pre test of the items.
 
 **HINT:**
 `        assert len(a)==2,'LEN changed: %i'%len(a) # checks if the class is unchanged in case of the exception!`
-The line is very important if `update()` in `UserDict` is not overloaded with the precheck the length is changed and this is not what we expect!  
+The line is very important if `update()`  is not overloaded with a precheck the length is changed and this is not what we expect!  
  
-
+**RESULT: We will go for a dict as superclass of the iData class** 
 
 ### Check the best implementation for `is_empty()` method of the `iTData` data class
 
