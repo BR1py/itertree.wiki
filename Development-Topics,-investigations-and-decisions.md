@@ -41,7 +41,7 @@ Result:
 ```
 Checking our usecase (more overloaded methods) the difference is same:
 ```
-from collections import UserDict
+from collections import UserDict,deque
 import timeit
 import itertools
 from functools import partial
@@ -91,14 +91,17 @@ class iTData1(dict):
 
         :return: None
         """
+
         if hasattr(E, 'keys'):
-            items = itertools.chain(E.items(), F.items())
+            # we cannot keep an pure iterator here because we have to consume twice!
+            items = deque(itertools.chain(E.items(), F.items()),2)
         else:
-            items = itertools.chain(E, F.items())
+            # we cannot keep an pure iterator here because we have to consume twice!
+            items = deque(itertools.chain(E, F.items()),2)
         # check if we have just valid items will raise an exception if not matching!
         [k for k, v in items if k in self and hasattr(self[k],'validator') and self[k].validator(v)]
-        # run update
-        super().update(E,**F)
+        # run update (we cannot use the iterator it is already consumed!
+        super().update(items)
 
 class iTData2(UserDict):
 
@@ -140,13 +143,15 @@ class iTData2(UserDict):
         """
 
         if hasattr(E, 'keys'):
-            items = itertools.chain(E.items(), F.items())
+            # we cannot keep an pure iterator here because we have to consume twice!
+            items = deque(itertools.chain(E.items(), F.items()),2)
         else:
-            items = itertools.chain(E, F.items())
+            # we cannot keep an pure iterator here because we have to consume twice!
+            items = deque(itertools.chain(E, F.items()),2)
         # check if we have just valid items will raise an exception if not matching!
         [k for k, v in items if k in self and hasattr(self[k],'validator') and self[k].validator(v)]
-        # run update
-        super().update(E,**F)
+        # run update (we cannot use the iterator it is already consumed!
+        super().update(items)
 
 
 class Model(iTDataModel):
@@ -171,10 +176,11 @@ def test(data_class,show_except=False):
     except Exception as e:
         pass
     else:
-        raise Exception('Error not found!') # checks if the exception is raised!`
-    assert len(a)==2,'LEN changed: %i'%len(a) # checks if the class is unchanged in case of the exception!`
+        raise Exception('Error not found!')
+    assert len(a)==2,'LEN changed: %i'%len(a)
 
     a.update({'model_item': 3, 1: 1, 2: 2})
+    assert len(a)==4,'LEN wrong!: %i'%len(a)
 
 test(iTData1,True)
 test(iTData2,True)
@@ -184,11 +190,12 @@ f=partial(test,iTData1)
 print('dict time:',timeit.timeit(f,number=repeat))
 f=partial(test,iTData2)
 print('UserDict time:',timeit.timeit(f,number=repeat))
+
 ```
 Result:
 ```
-dict time: 0.5149821
-UserDict time: 1.3932724999999997
+dict time: 0.4913588
+UserDict time: 1.3558285999999997
 ```
 
 **HINT:**
