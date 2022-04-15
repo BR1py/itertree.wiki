@@ -147,17 +147,25 @@ class iTData1(dict):
         # check if we have just valid items will raise an exception if not matching!
         # precheck:
         i=0
+        super_class=super(iTData1,self)
         try:
+            models=deque()
             for i, (k, v) in enumerate(items):
-                if (k in self):
-                    if hasattr(self[k], 'validator'):
-                        if self[k].validator(v):
-                            pass
+                append=False
+                try:
+                    super_class.__getitem__(k).validator(v)
+                    append = True
+                except (KeyError,AttributeError):
+                    pass
+                models.append(append)
         except Exception as e:
-            raise e.__class__('Item %s raises: %s'%(str(items[i]),str(e)))
-        #fill data
-        [self.__setitem__(k,v) for k,v in items]
-        #super().update([(k,k in self and hasattr(self[k], 'validator') and self[k].set(v) or v) for i, (k, v) in enumerate(items)])
+            raise e.__class__('Input item %s raises: %s'%(str(items[i]),str(e)))
+        #finally fill the data
+        for (k, v), m in zip(items, models):
+            if m:
+                super_class.__getitem__(k).set(v)
+            else:
+                super_class.__setitem__(k, v)
 
 
 class iTData2(UserDict):
@@ -183,17 +191,25 @@ class iTData2(UserDict):
         # check if we have just valid items will raise an exception if not matching!
         # precheck:
         i=0
+        super_class=super(iTData2,self)
         try:
+            models=deque()
             for i, (k, v) in enumerate(items):
-                if (k in self):
-                    if hasattr(self[k], 'validator'):
-                        if self[k].validator(v):
-                            pass
+                append=False
+                try:
+                    super_class.__getitem__(k).validator(v)
+                    append = True
+                except (KeyError,AttributeError):
+                    pass
+                models.append(append)
         except Exception as e:
-            raise e.__class__('Item %s raises: %s'%(str(items[i]),str(e)))
-        #fill data
-        [self.__setitem__(k,v) for k,v in items]
-
+            raise e.__class__('Input item %s raises: %s'%(str(items[i]),str(e)))
+        #finally fill the data
+        for (k, v), m in zip(items, models): #we reuse here the validation that was already done!
+            if m:
+                super_class.__getitem__(k).set(v,_it_data_model_identifier=0)
+            else:
+                super_class.__setitem__(k, v)
 
 class Model(iTDataModel):
     def validator(self,value):
@@ -240,13 +256,13 @@ print('UserDict time:',timeit.timeit(f,number=repeat))
 ```
 Result:
 ```
-Exception: Item ('model_item', 'abc') raises: Wrong type given
+Exception: Input item ('model_item', 'abc') raises: Wrong type given
 Result: {'normal_item': 1, 'model_item': iTDataModel(value= 3), '_a': 1, 2: 2}
-Exception: Item ('model_item', 'abc') raises: Wrong type given
+Exception: Input item ('model_item', 'abc') raises: Wrong type given
 Result: {'normal_item': 1, 'model_item': iTDataModel(value= 3), '_a': 1, 2: 2}
 SPEEDTEST:
-dict time: 0.8140869000000001
-UserDict time: 1.4769943000000003
+dict time: 0.9468585
+UserDict time: 1.6912311
 ```
 
 **HINT:**
