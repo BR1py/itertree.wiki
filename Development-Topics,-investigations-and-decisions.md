@@ -1,5 +1,7 @@
 # Developement Topics, Investigations and Decisions
 
+## class iData related Investigations and Decisions 
+ 
 ### Should the `iTData` data class inherit from `dict` (builtin) or from `collections.UserDict`?
 
 The `collections.UserDict` provides an dictionary interface to create own dictionary classes. the advantage using the user `dict` is that just by defining the `__setitem__()` method the `__init__()` and `update()` methods considers the `__setitem__` functionality automatically.
@@ -37,6 +39,118 @@ Result:
 0.6663411
 0.3783795
 ```
+But in our example we have to overload a lot methods of `dict` and therefore the difference is less:
+```
+from collections import UserDict
+import timeit
+import itertools
+from functools import partial
+from itertree.itree_data import iTDataModel
+
+class iTDataValueError(Exception):
+    pass
+
+class iTData1(dict):
+
+    def __init__(self,seq=None,**kwargs):
+        try:
+            super().__init__(seq,**kwargs)
+        except :
+            super().__init__(((None, seq),)) # not sure if we must consider **kwargs too
+
+
+    def __setitem__(self,key,value):
+        try:
+            item = super().__getitem__(key)
+            item._value = item.validator(value)
+        except (KeyError, AttributeError):
+            super().__setitem__(key, value)
+
+    def update(self, E=None, **F):
+        """
+        function update of multiple items
+        if one item is invalid the whole update will be skipped and an iDataValueError exception will thrown!
+
+        Parameters taken from builtin dict:
+
+        Update D from dict/iterable E and F.
+        If E is present and has a .keys() method, then does:
+        If E is present and lacks a .keys() method, then does:
+        In either case, this is followed by:
+
+        :except: raises iDataValueError exception if a value in the given object is not matching to the data-model.
+                 The iData object will not be updated in this case.
+
+        :param E:
+                  * with .keys() method: for k in E: D[k] = E[k]
+                  * without .keys() method: for k, v in E: D[k] = v
+
+        :param **F: we run: for k in F:  D[k] = F[k]
+
+        :return: None
+        """
+        if hasattr(E, 'keys'):
+            items = itertools.chain(E.items(), F.items())
+        else:
+            items = itertools.chain(E, F.items())
+        # for very quick execution we use the following complex list comprehension
+        # The code after the except has same functionality and might be used for comparisons
+        return super().update(((k, (isinstance(super(iTData1,self).get(k), iTDataModel) and
+                                    not isinstance(v, iTDataModel)) and
+                                super(iTData1,self).__getitem__(k).validator(v) or v) for k, v in items))
+
+class iTData2(UserDict):
+
+    def __init__(self,seq=None,**kwargs):
+        try:
+            super().__init__(seq,**kwargs)
+        except :
+            super().__init__(((None, seq),)) # not sure if we must consider **kwargs too
+
+    def __setitem__(self,key,value):
+        try:
+            item = super().__getitem__(key)
+            item._value = item.validator(value)
+        except (KeyError, AttributeError):
+            super().__setitem__(key, value)
+
+class Model(iTDataModel):
+    def validator(self,value):
+        if type(value) is not int:
+            raise iTDataValueError('Wrong type given')
+        return value
+
+    def formatter(self,value):
+        return str(value)
+
+def test(data_class):
+    test_dict={'model_item':Model(),'normal_item':1}
+    a=data_class(test_dict)
+    try:
+        a['model_item']='abc'
+    except iTDataValueError:
+        pass
+    a['model_item'] = 1
+    try:
+        a.update({'model_item':'abc',1:1,2:2})
+    except:
+        assert len(a)==2
+    a.update({'model_item': 3, 1: 1, 2: 2})
+
+
+repeat=100000
+f=partial(test,iTData1)
+print(timeit.timeit(f,number=repeat))
+f=partial(test,iTData2)
+print(timeit.timeit(f,number=repeat))
+
+```
+Result:
+```
+0.9434566
+1.0358906
+```
+
 
 ### Check the best implementation for `is_empty()` method of the `iTData` data class
 
@@ -44,15 +158,15 @@ Result:
 import timeit
 
 def empty_not():
-    mydict={1:1}
+    mydict={}
     return not mydict
 
 def empty_bool():
-    mydict={1:1}
+    mydict={}
     return bool(mydict)
 
 def empty_len():
-    mydict={1:1}
+    mydict={}
     return len(mydict)==0
 
 def non_empty_not():
