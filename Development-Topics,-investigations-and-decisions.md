@@ -39,18 +39,88 @@ Result:
 0.6663411
 0.3783795
 ```
-Checking our usecase (more overloaded methods) the difference is same:
+Checking our use case (more overloaded methods) the difference is same.
+HINT: Ensure to execute in a python version were  `dict` is ordered! (I used 3.9)
 ```
 from collections import UserDict,deque
 import timeit
 import itertools
+import abc
 from functools import partial
-from itertree.itree_data import iTDataModel
+
+__NOKEY__=('__iTree_NOKEY__',)
+__NOVALUE__ = ('__iTree_NOVALUE__',)
 
 class iTDataValueError(Exception):
     pass
 class iTDataTypeError(Exception):
     pass
+
+class iTDataModel(abc.ABC):
+
+    __slots__ = ('_value', '_formatter_cache')
+
+    def __init__(self, value=__NOVALUE__):
+        if not value == __NOVALUE__:
+            value = self.validator(value)
+        self._value = value
+        self._formatter_cache = None
+
+    def is_empty(self):
+        return self._value == __NOVALUE__
+
+    def get(self):
+        if self._value == __NOVALUE__:
+            return None
+        return self._value
+
+    def set(self, value, _it_data_model_identifier=None):
+        self._value = self.validator(value)
+        self._formatter_cache = None
+
+    value = property(get, set)
+
+    def clear(self):
+        v = self.value
+        self._value = __NOVALUE__
+        self._formatter_cache = None
+        return v
+
+    @abc.abstractmethod
+    def validator(self, value):
+        return value
+
+    @abc.abstractmethod
+    def formatter(self, value=None):
+        # place specific formatting here:
+        if value is None:
+            if self.is_empty():
+                return 'None'
+            value = self._value
+        return str(value)
+
+    def __contains__(self, item):
+        return self._value == item
+
+    def __format__(self, format_spec=None):
+        if self.is_empty:
+            # we might create an exception here when we have numerical values!
+            # must be overloaded!
+            return 'None'
+        if format_spec is None or format_spec == '':
+            # as long as the value is not changed we cache the result for quicker reuse:
+            if self._formatter_cache is None:
+                # run the formatter
+                self._formatter_cache = self.formatter()
+            return self._formatter_cache
+        else:
+            return super(iTDataModel, self).__format__(format_spec)
+
+    def __repr__(self):
+        if self.is_empty():
+            return 'iTDataModel()'
+        return 'iTDataModel(value= %s)' % self._value
+
 
 class iTData1(dict):
 
@@ -69,39 +139,26 @@ class iTData1(dict):
             super().__setitem__(key, value)
 
     def update(self, E=None, **F):
-        """
-        function update of multiple items
-        if one item is invalid the whole update will be skipped and an iDataValueError exception will thrown!
-
-        Parameters taken from builtin dict:
-
-        Update D from dict/iterable E and F.
-        If E is present and has a .keys() method, then does:
-        If E is present and lacks a .keys() method, then does:
-        In either case, this is followed by:
-
-        :except: raises iDataValueError exception if a value in the given object is not matching to the data-model.
-                 The iData object will not be updated in this case.
-
-        :param E:
-                  * with .keys() method: for k in E: D[k] = E[k]
-                  * without .keys() method: for k, v in E: D[k] = v
-
-        :param **F: we run: for k in F:  D[k] = F[k]
-
-        :return: None
-        """
 
         if hasattr(E, 'keys'):
-            # we cannot keep an pure iterator here because we have to consume twice!
             items = deque(itertools.chain(E.items(), F.items()))
         else:
-            # we cannot keep an pure iterator here because we have to consume twice!
             items = deque(itertools.chain(E, F.items()))
         # check if we have just valid items will raise an exception if not matching!
-        [k for k, v in items if k in self and hasattr(self[k],'validator') and self[k].validator(v)]
-        # run update (we cannot use the iterator it is already consumed!
-        super().update(items)
+        # precheck:
+        i=0
+        try:
+            for i, (k, v) in enumerate(items):
+                if (k in self):
+                    if hasattr(self[k], 'validator'):
+                        if self[k].validator(v):
+                            pass
+        except Exception as e:
+            raise e.__class__('Item %s raises: %s'%(str(items[i]),str(e)))
+        #fill data
+        [self.__setitem__(k,v) for k,v in items]
+        #super().update([(k,k in self and hasattr(self[k], 'validator') and self[k].set(v) or v) for i, (k, v) in enumerate(items)])
+
 
 class iTData2(UserDict):
 
@@ -119,39 +176,23 @@ class iTData2(UserDict):
             super().__setitem__(key, value)
 
     def update(self, E=None, **F):
-        """
-        function update of multiple items
-        if one item is invalid the whole update will be skipped and an iDataValueError exception will thrown!
-
-        Parameters taken from builtin dict:
-
-        Update D from dict/iterable E and F.
-        If E is present and has a .keys() method, then does:
-        If E is present and lacks a .keys() method, then does:
-        In either case, this is followed by:
-
-        :except: raises iDataValueError exception if a value in the given object is not matching to the data-model.
-                 The iData object will not be updated in this case.
-
-        :param E:
-                  * with .keys() method: for k in E: D[k] = E[k]
-                  * without .keys() method: for k, v in E: D[k] = v
-
-        :param **F: we run: for k in F:  D[k] = F[k]
-
-        :return: None
-        """
-
         if hasattr(E, 'keys'):
-            # we cannot keep an pure iterator here because we have to consume twice!
             items = deque(itertools.chain(E.items(), F.items()))
         else:
-            # we cannot keep an pure iterator here because we have to consume twice!
             items = deque(itertools.chain(E, F.items()))
         # check if we have just valid items will raise an exception if not matching!
-        [k for k, v in items if k in self and hasattr(self[k],'validator') and self[k].validator(v)]
-        # run update (we cannot use the iterator it is already consumed!
-        super().update(items)
+        # precheck:
+        i=0
+        try:
+            for i, (k, v) in enumerate(items):
+                if (k in self):
+                    if hasattr(self[k], 'validator'):
+                        if self[k].validator(v):
+                            pass
+        except Exception as e:
+            raise e.__class__('Item %s raises: %s'%(str(items[i]),str(e)))
+        #fill data
+        [self.__setitem__(k,v) for k,v in items]
 
 
 class Model(iTDataModel):
@@ -163,8 +204,8 @@ class Model(iTDataModel):
     def formatter(self,value):
         return str(value)
 
-def test(data_class,show_except=False):
-    test_dict={'model_item':Model(),'normal_item':1}
+def test(data_class,show=False):
+    test_dict={'normal_item':1,'model_item':Model()}
     a=data_class(test_dict)
     try:
         a['model_item']='abc'
@@ -174,16 +215,21 @@ def test(data_class,show_except=False):
     try:
         a.update({'_a':1,2:2,'model_item':'abc'})
     except Exception as e:
+        if show:
+            print('Exception:',str(e))
         pass
     else:
         raise Exception('Error not found!')
     assert len(a)==2,'LEN changed: %i'%len(a)
 
-    a.update({'model_item': 3, 1: 1, 2: 2})
+    a.update({'_a':1,2:2,'model_item':3})
     assert len(a)==4,'LEN wrong!: %i'%len(a)
+    if show:
+        print('Result:',a)
 
 test(iTData1,True)
 test(iTData2,True)
+print('SPEEDTEST:')
 
 repeat=100000
 f=partial(test,iTData1)
@@ -194,8 +240,13 @@ print('UserDict time:',timeit.timeit(f,number=repeat))
 ```
 Result:
 ```
-dict time: 0.4913588
-UserDict time: 1.3558285999999997
+Exception: Item ('model_item', 'abc') raises: Wrong type given
+Result: {'normal_item': 1, 'model_item': iTDataModel(value= 3), '_a': 1, 2: 2}
+Exception: Item ('model_item', 'abc') raises: Wrong type given
+Result: {'normal_item': 1, 'model_item': iTDataModel(value= 3), '_a': 1, 2: 2}
+SPEEDTEST:
+dict time: 0.8140869000000001
+UserDict time: 1.4769943000000003
 ```
 
 **HINT:**
