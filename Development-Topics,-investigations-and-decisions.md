@@ -318,3 +318,40 @@ The result is:
 0.17068060000000007
 ```
 We will go for the `return not self` solution.
+
+### encoding/decoding issues in render
+
+The rendering of the trees contains some unicode characters to avoid issues with wrong encoding/decoding (especially in the actions we run on WINDOWS) we have two solutions:
+
+1. The user might set environment variables to the right encoding:
+
+```
+set PYTHONIOENCODING=utf-8
+set PYTHONLEGACYWINDOWSSTDIO=utf-8
+```
+But this might have impact on other code parts and might be a bit to complex for the user.
+
+2. We added around the prints() made in render functions a try: except: to catch the related error. And in case we have the error we run an encoding/decoding action to get a matching output:
+```
+try:
+    print(out)
+except UnicodeEncodeError:
+    print(out.encode().decode('cp1252'))
+```
+To reproduce the isssue and get this code running and tested one might set the environment variables to:
+```
+set PYTHONIOENCODING=windows-1252
+set PYTHONLEGACYWINDOWSSTDIO=windows-1252
+```
+And afterwards do a print with the critical unicode characters:
+```
+>>> print(u' \u2514\u2500\u2500')
+Traceback (most recent call last):
+  File "<input>", line 1, in <module>
+  File "C:\Tools\python\python35\lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+UnicodeEncodeError: 'charmap' codec can't encode characters in position 0-4: character maps to <undefined>
+>>> print(u'\u2514\u2500\u2500'.encode().decode('cp1252'))
+ └──
+```
+
